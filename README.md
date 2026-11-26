@@ -1,34 +1,31 @@
-# UML ↔ XMI Reader / Writer
+# OpenPonk: UML ↔ XMI Reader / Writer
 
-[![Build Status](https://travis-ci.com/OpenPonk/uml-xmi.svg?branch=master)](https://travis-ci.com/OpenPonk/uml-xmi) [![Coverage Status](https://coveralls.io/repos/github/OpenPonk/uml-xmi/badge.svg?branch=master)](https://coveralls.io/github/OpenPonk/uml-xmi?branch=master)
+[![Nightly](https://github.com/OpenPonk/uml-xmi/actions/workflows/nightly.yml/badge.svg)](https://github.com/OpenPonk/uml-xmi/actions/workflows/nightly.yml) [![Coverage Status](https://coveralls.io/repos/github/OpenPonk/uml-xmi/badge.svg?branch=master)](https://coveralls.io/github/OpenPonk/uml-xmi?branch=master)
 
-Library for reading XMI files into UML models and vice versa.
-
-For mapping from XML files to XMI graphs see [OpenPonk/xmi](https://github.com/OpenPonk/xmi).
-
-For details on the used UML metamodel, see [OpenPonk/uml-metamodel](https://github.com/OpenPonk/uml-metamodel).
+XMI serialization and deserialization between [`OpenPonk/xmi`](https://github.com/OpenPonk/xmi) graphs and [`OpenPonk/uml-metamodel`](https://github.com/OpenPonk/uml-metamodel) models (including applied UML profiles).
 
 ## Installation
 
+See [openponk.org/#direct-installation](https://openponk.org/#direct-installation) for the supported Pharo version.
+
 ```smalltalk
 Metacello new
-	baseline: 'OPUMLXMI';
-	repository: 'github://OpenPonk/uml-xmi/repository';
+	baseline: 'OpenPonkUMLXMI';
+	repository: 'github://OpenPonk/uml-xmi';
 	load.
 ```
-
 
 ## Basic Usage
 
 ### Reading
 
-Reading a XML string/stream without any references.
+Reading an XML string/stream without external references:
 
 ```smalltalk
 model := OPUMLXMIReader readFrom: aXmlStringStream.
 ```
 
-Reading a XML string with a pathmap.
+Reading an XML string/stream with a pathmap:
 
 ```smalltalk
 pathmap := OPUMLXMIPathmap new.
@@ -39,8 +36,12 @@ model := OPUMLXMIReader readXmi: aXmlStringStream pathmap: pathmap.
 
 ### Writing
 
-Writing a UML model into a XML string.
+Writing a UML model to an XML string:
 
 ```smalltalk
 OPUMLXMIWriter toString: aUmlModel.
 ```
+
+## Documentation
+
+Part of the [OpenPonk](https://openponk.org) platform. For architecture, the repository catalog, and contributing guidelines, see [`OpenPonk/.github`](https://github.com/OpenPonk/.github/blob/main/profile/README.md).
