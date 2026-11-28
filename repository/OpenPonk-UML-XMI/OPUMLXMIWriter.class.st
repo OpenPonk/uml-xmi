@@ -70,8 +70,20 @@ OPUMLXMIWriter >> collectProfilesFrom: aModelElement into: aProfileSet visited: 
 	aModelElement appliedStereotypes do: [ :eachStereotype |
 			eachStereotype umlMetaClass ifNotNil: [ :eachMetadata |
 				eachMetadata profile ifNotNil: [ :eachProfile | aProfileSet add: eachProfile ] ] ].
-	aModelElement ownedElements do: [ :eachChildElement |
-		self collectProfilesFrom: eachChildElement into: aProfileSet visited: aVisitedSet ]
+	self
+		compositeChildrenOf: aModelElement
+		do: [ :eachChildElement | self collectProfilesFrom: eachChildElement into: aProfileSet visited: aVisitedSet ]
+]
+
+{ #category : 'writing' }
+OPUMLXMIWriter >> compositeChildrenOf: aModelElement do: aBlock [
+
+	(self propertiesOf: aModelElement) do: [ :eachProperty |
+			(eachProperty isDerived not and: [ eachProperty isComposite ]) ifTrue: [
+					(aModelElement perform: (self accessorNameFor: eachProperty) asSymbol) ifNotNil: [ :propertyValue |
+							eachProperty isMultivalued
+								ifTrue: [ propertyValue do: aBlock ]
+								ifFalse: [ aBlock value: propertyValue ] ] ] ]
 ]
 
 { #category : 'accessing' }

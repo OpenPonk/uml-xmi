@@ -410,7 +410,8 @@ OPUMLXMIReaderTest >> testDefaultProfileFactoriesReturnsCollection [
 
 	self
 		assert: reader defaultProfileFactories isCollection
-		description: 'Default profile factories must be returned as a collection'
+		description: 'Default profile factories must be returned as a collection'.
+	self assertCollection: reader profileFactories hasSameElements: reader defaultProfileFactories
 ]
 
 { #category : 'tests - reading - value' }

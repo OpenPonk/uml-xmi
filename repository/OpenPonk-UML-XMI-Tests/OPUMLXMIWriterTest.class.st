@@ -114,6 +114,39 @@ OPUMLXMIWriterTest >> testCollectProfilesFromNestedElementsCycleAndNonElement [
 	self assertCollection: profiles hasSameElements: { profile }
 ]
 
+{ #category : 'tests - stereotypes' }
+OPUMLXMIWriterTest >> testCollectProfilesFromNestedStereotypedClass [
+
+	| profile subPackage nestedClass rootPackage profiles document |
+	profile := OPUMLProfile new
+		           name: 'NestedProfile';
+		           uuid: 'nestedProfileId';
+		           URI: 'http://www.example.com/NestedProfile'.
+	subPackage := OPUMLPackage new
+		              name: 'SubPackage';
+		              uuid: 'subPackageId'.
+	subPackage profileApplications add: (OPUMLProfileApplication new
+			 uuid: 'subAppId';
+			 appliedProfile: profile).
+	nestedClass := OPUMLClass new
+		               name: 'Child';
+		               uuid: 'childId'.
+	subPackage packagedElements add: nestedClass.
+	rootPackage := OPUMLPackage new
+		               name: 'RootPackage';
+		               uuid: 'rootPackageId'.
+	rootPackage packagedElements add: subPackage.
+
+	profiles := Set new.
+	writer collectProfilesFrom: rootPackage into: profiles visited: IdentitySet new.
+	self assertCollection: profiles hasSameElements: { profile }.
+
+	document := writer write: rootPackage.
+	self
+		assertCollection: (document containedItems select: #isAttribute)
+		includesAll: { (OPXMIValueAttribute xmiName: 'xmlns:NestedProfile' value: profile URI) }
+]
+
 { #category : 'tests' }
 OPUMLXMIWriterTest >> testToStringAndReadRoundtrip [
 
@@ -269,6 +302,26 @@ OPUMLXMIWriterTest >> testWriteMetamodelTypeProperty [
 	self assert: result first referencedElement identicalTo: nil.
 	self assert: result first xmiType equals: 'uml:Class'.
 	self assert: result first href equals: 'http://www.omg.org/spec/UML/20131001/UML.xmi#Comment'
+]
+
+{ #category : 'tests' }
+OPUMLXMIWriterTest >> testWriteMultivaluedEnumerationProperty [
+
+	| element property result |
+	element := OPUMLPackageableElement new.
+	property := OPUMLProperty new
+		            name: 'visibilities';
+		            upperValue: (OPUMLLiteralUnlimitedNatural new value: '*');
+		            yourself.
+	result := writer
+		          writeEnumerationProperty: property
+		          value: {
+				          OPUMLVisibilityKind public.
+				          OPUMLVisibilityKind private }
+		          of: element.
+	self assert: result equals: {
+			(OPXMIValueAttribute xmiName: 'visibilities' value: 'public').
+			(OPXMIValueAttribute xmiName: 'visibilities' value: 'private') }
 ]
 
 { #category : 'tests' }
