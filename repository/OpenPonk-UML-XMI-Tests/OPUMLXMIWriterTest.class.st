@@ -14,16 +14,16 @@ Class {
 
 { #category : 'helpers' }
 OPUMLXMIWriterTest >> createClassStereotype [
+
 	| profile classMetaclass stereotypePair stereotype |
 	profile := OPUMLProfile new
-		name: 'TestProfile';
-		uuid: 'profileId';
-		URI: 'http://www.example.com/TestProfile'.
+		           name: 'TestProfile';
+		           uuid: 'profileId';
+		           URI: 'http://www.example.com/TestProfile'.
 	classMetaclass := OPUMLClass new name: 'Class'.
 	stereotypePair := self newStereotype: #TestStereotype to: classMetaclass.
 	profile packagedElements addAll: stereotypePair.
 	stereotype := stereotypePair first.
-	stereotype profile: profile.
 	^ stereotype
 ]
 
@@ -84,8 +84,115 @@ OPUMLXMIWriterTest >> testAccessorNameForClassProperty [
 ]
 
 { #category : 'tests' }
+OPUMLXMIWriterTest >> testAssociationTypedPropertyRoundtripsAndPopulatesEndTypesAndRelatedElements [
+
+	| package relator entity mediation mediationEnd1 mediationEnd2 derivation derivationEnd1 derivationEnd2 xmlString reloaded reloadedMediation reloadedDerivation |
+	package := OPUMLPackage new
+		           name: 'OntoModel';
+		           uuid: 'pkg-onto'.
+	relator := OPUMLClass new
+		           name: 'Enrollment';
+		           uuid: 'cls-relator'.
+	entity := OPUMLClass new
+		          name: 'Student';
+		          uuid: 'cls-entity'.
+	mediation := OPUMLAssociation new
+		             name: 'Mediation';
+		             uuid: 'assoc-mediation'.
+	mediationEnd1 := OPUMLProperty new
+		                 name: 'enrollment';
+		                 uuid: 'med-end-1';
+		                 owningAssociation: mediation;
+		                 type: relator;
+		                 yourself.
+	mediationEnd2 := OPUMLProperty new
+		                 name: 'student';
+		                 uuid: 'med-end-2';
+		                 owningAssociation: mediation;
+		                 type: entity;
+		                 yourself.
+	derivation := OPUMLAssociation new
+		              name: 'Derivation';
+		              uuid: 'assoc-derivation'.
+	derivationEnd1 := OPUMLProperty new
+		                  name: 'source';
+		                  uuid: 'der-end-1';
+		                  owningAssociation: derivation;
+		                  type: relator;
+		                  yourself.
+	derivationEnd2 := OPUMLProperty new
+		                  name: 'target';
+		                  uuid: 'der-end-2';
+		                  owningAssociation: derivation;
+		                  type: mediation;
+		                  yourself.
+	package packagedElements
+		add: relator;
+		add: entity;
+		add: mediation;
+		add: derivation.
+
+	self assert: derivation endTypes equals: {
+			relator.
+			mediation }.
+	self assertCollection: derivation relatedElements hasSameElements: {
+			relator.
+			mediation }.
+
+	xmlString := OPUMLXMIWriter toString: package.
+	reloaded := OPUMLXMIReader readFrom: xmlString readStream.
+	reloadedMediation := reloaded packagedElements detect: [ :each | each name = 'Mediation' ].
+	reloadedDerivation := reloaded packagedElements detect: [ :each | each name = 'Derivation' ].
+
+	self assert: (reloadedDerivation memberEnds collect: #name as: Array) equals: #( 'source' 'target' ).
+	self assert: reloadedDerivation memberEnds second type identicalTo: reloadedMediation.
+	self assert: (reloadedDerivation endTypes collect: #name as: Array) equals: #( 'Enrollment' 'Mediation' ).
+	self assertCollection: reloadedDerivation relatedElements includesAll: { reloadedMediation }
+]
+
+{ #category : 'tests' }
 OPUMLXMIWriterTest >> testClassPrefix [
 	self assert: writer classPrefix equals: 'OPUML'
+]
+
+{ #category : 'tests' }
+OPUMLXMIWriterTest >> testCollectProfilesFromDeeplyNestedElementViaOwnedElements [
+
+	| profile stereotype stereotypeInstance rootPackage subPackage nestedClass nestedProperty profiles |
+	profile := OPUMLProfile new
+		           name: 'DeepProfile';
+		           uuid: 'deep-profile-id';
+		           URI: 'http://www.example.com/DeepProfile'.
+	stereotype := OPUMLStereotype new
+		              name: 'DeepTag';
+		              uuid: 'deep-tag-id';
+		              yourself.
+	profile packagedElements add: stereotype.
+	stereotypeInstance := OPUMLTestStereotype new
+		                      umlMetaClass: stereotype;
+		                      uuid: 'deep-stereo-instance';
+		                      yourself.
+	rootPackage := OPUMLPackage new
+		               name: 'Root';
+		               uuid: 'root-id'.
+	subPackage := OPUMLPackage new
+		              name: 'Sub';
+		              uuid: 'sub-id'.
+	nestedClass := OPUMLClass new
+		               name: 'Order';
+		               uuid: 'order-id'.
+	nestedProperty := OPUMLProperty new
+		                  name: 'total';
+		                  uuid: 'total-id';
+		                  owningClass: nestedClass;
+		                  yourself.
+	nestedProperty appliedStereotypes add: stereotypeInstance.
+	subPackage packagedElements add: nestedClass.
+	rootPackage packagedElements add: subPackage.
+
+	profiles := Set new.
+	writer collectProfilesFrom: rootPackage into: profiles visited: IdentitySet new.
+	self assertCollection: profiles hasSameElements: { profile }
 ]
 
 { #category : 'tests - stereotypes' }
@@ -566,8 +673,8 @@ OPUMLXMIWriterTest >> testWriteStereotypeWithoutBasePropertyAndWithCustomTag [
 	stereotype := OPUMLStereotype new
 		              name: 'TagOnly';
 		              uuid: 'tagOnlyId';
-		              profile: profile;
 		              yourself.
+	profile packagedElements add: stereotype.
 	OPUMLProperty new
 		name: 'reviewed';
 		uuid: 'tagOnlyId-reviewed';

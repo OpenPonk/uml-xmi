@@ -240,7 +240,6 @@ OPUMLXMIReaderTest >> testApplyStereotypesAmongstElementsAndReadTaggedValue [
 	stereotypeDefinition := OPUMLTestStereotypeDefinition new
 		                        name: 'TestStereotype';
 		                        uuid: 'TestStereotype';
-		                        profile: profile;
 		                        implementationClass: OPUMLTestStereotype;
 		                        yourself.
 	extension := OPUMLExtension new
@@ -322,6 +321,100 @@ OPUMLXMIReaderTest >> testAssociation [
 	self assertCollection: (result memberEnds collect: #name as: Array) hasSameElements: #( 'annotatedElement' 'comment' ).
 	self assert: (result ownedEnds collect: #name as: Array) equals: #( 'comment' ).
 	self assertCollection: result memberEnds includesAll: { result ownedEnds first }
+]
+
+{ #category : 'tests' }
+OPUMLXMIReaderTest >> testAssociationPreservesMemberEndOrderForBothLoadOrders [
+
+	| buildAndRead resultMemberFirst resultOwnedFirst localReader sourceEnd targetEnd assoc resultBothOwned |
+	buildAndRead := [ :ownedFirst |
+		                | itemReader ownedAttr ownedEnd assocElement |
+		                itemReader := OPUMLXMIReader new.
+		                ownedAttr := OPXMIObjectElement new.
+		                ownedEnd := OPXMIObjectElement new.
+		                assocElement := OPXMIObjectElement new.
+		                ownedAttr
+			                xmiName: 'ownedAttribute';
+			                containedItems: {
+					                (OPXMIValueAttribute xmiName: 'xmi:type' value: 'uml:Property').
+					                (OPXMIValueAttribute xmiName: 'xmi:id' value: 'source-end').
+					                (OPXMIValueAttribute xmiName: 'name' value: 'source').
+					                (OPXMIReferenceAttribute xmiName: 'association' referencedElements: { assocElement }) }.
+		                ownedEnd
+			                xmiName: 'ownedEnd';
+			                containedItems: {
+					                (OPXMIValueAttribute xmiName: 'xmi:type' value: 'uml:Property').
+					                (OPXMIValueAttribute xmiName: 'xmi:id' value: 'target-end').
+					                (OPXMIValueAttribute xmiName: 'name' value: 'target').
+					                (OPXMIReferenceAttribute xmiName: 'association' referencedElements: { assocElement }) }.
+		                assocElement
+			                xmiName: 'packagedElement';
+			                containedItems: (ownedFirst
+					                 ifTrue: [
+							                 {
+								                 (OPXMIValueAttribute xmiName: 'xmi:type' value: 'uml:Association').
+								                 (OPXMIValueAttribute xmiName: 'xmi:id' value: 'assoc-1').
+								                 (OPXMIValueAttribute xmiName: 'name' value: 'Link').
+								                 ownedEnd.
+								                 (OPXMIReferenceAttribute xmiName: 'memberEnd' referencedElements: {
+											                  ownedAttr.
+											                  ownedEnd }) } ]
+					                 ifFalse: [
+							                 {
+								                 (OPXMIValueAttribute xmiName: 'xmi:type' value: 'uml:Association').
+								                 (OPXMIValueAttribute xmiName: 'xmi:id' value: 'assoc-1').
+								                 (OPXMIValueAttribute xmiName: 'name' value: 'Link').
+								                 (OPXMIReferenceAttribute xmiName: 'memberEnd' referencedElements: {
+											                  ownedAttr.
+											                  ownedEnd }).
+								                 ownedEnd } ]).
+		                itemReader readItem: assocElement property: packagedElementProperty ].
+
+	resultMemberFirst := buildAndRead value: false.
+	resultOwnedFirst := buildAndRead value: true.
+	{
+		resultMemberFirst.
+		resultOwnedFirst } do: [ :eachAssoc |
+			self assert: (eachAssoc memberEnds collect: #name as: Array) equals: #( 'source' 'target' ).
+			self assert: (eachAssoc ownedEnds collect: #name as: Array) equals: #( 'target' ).
+			self assert: eachAssoc ownedEnds first owningAssociation identicalTo: eachAssoc.
+			self assert: eachAssoc ownedEnds first association identicalTo: eachAssoc.
+			self assert: eachAssoc ownedEnds first owner identicalTo: eachAssoc.
+			self assert: eachAssoc memberEnds first owningAssociation identicalTo: nil.
+			self assert: eachAssoc memberEnds first association identicalTo: eachAssoc ].
+
+	"Both ends ownedEnd in reversed order before memberEnd still preserves memberEnd order without duplicates"
+	localReader := OPUMLXMIReader new.
+	sourceEnd := OPXMIObjectElement new.
+	targetEnd := OPXMIObjectElement new.
+	assoc := OPXMIObjectElement new.
+	sourceEnd
+		xmiName: 'ownedEnd';
+		containedItems: {
+				(OPXMIValueAttribute xmiName: 'xmi:type' value: 'uml:Property').
+				(OPXMIValueAttribute xmiName: 'xmi:id' value: 'end-1').
+				(OPXMIValueAttribute xmiName: 'name' value: 'source').
+				(OPXMIReferenceAttribute xmiName: 'association' referencedElements: { assoc }) }.
+	targetEnd
+		xmiName: 'ownedEnd';
+		containedItems: {
+				(OPXMIValueAttribute xmiName: 'xmi:type' value: 'uml:Property').
+				(OPXMIValueAttribute xmiName: 'xmi:id' value: 'end-2').
+				(OPXMIValueAttribute xmiName: 'name' value: 'target').
+				(OPXMIReferenceAttribute xmiName: 'association' referencedElements: { assoc }) }.
+	assoc
+		xmiName: 'packagedElement';
+		containedItems: {
+				(OPXMIValueAttribute xmiName: 'xmi:type' value: 'uml:Association').
+				(OPXMIValueAttribute xmiName: 'xmi:id' value: 'assoc-2').
+				targetEnd.
+				sourceEnd.
+				(OPXMIReferenceAttribute xmiName: 'memberEnd' referencedElements: {
+							 sourceEnd.
+							 targetEnd }) }.
+	resultBothOwned := localReader readItem: assoc property: packagedElementProperty.
+	self assert: (resultBothOwned memberEnds collect: #name as: Array) equals: #( 'source' 'target' ).
+	self assertCollection: (resultBothOwned ownedEnds collect: #name as: Array) hasSameElements: #( 'source' 'target' )
 ]
 
 { #category : 'tests - reading - value' }
@@ -492,6 +585,71 @@ OPUMLXMIReaderTest >> testNestedComplexElement [
 	self assert: result umlClassName equals: #Property.
 	self assert: result upperValue value equals: '*'.
 	self assert: result lowerValue value identicalTo: nil
+]
+
+{ #category : 'tests' }
+OPUMLXMIReaderTest >> testRead51StyleXmiPopulatesDerivedPropertiesAndRoundtripsWithoutDerived [
+
+	| xmiString package customer premium order association writtenXmi reloaded reloadedAssociation |
+	xmiString := '<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmlns:uml="http://www.omg.org/spec/UML/20131001" xmlns:xmi="http://www.omg.org/spec/XMI/20131001">
+	<uml:Package xmi:type="uml:Package" xmi:id="pkg-1" name="Shop">
+		<packagedElement xmi:type="uml:Class" xmi:id="cls-customer" name="Customer">
+			<ownedAttribute xmi:type="uml:Property" xmi:id="end-orders" name="orders" type="cls-order" association="assoc-1"/>
+		</packagedElement>
+		<packagedElement xmi:type="uml:Class" xmi:id="cls-premium" name="PremiumCustomer">
+			<generalization xmi:type="uml:Generalization" xmi:id="gen-1" general="cls-customer"/>
+		</packagedElement>
+		<packagedElement xmi:type="uml:Class" xmi:id="cls-order" name="Order"/>
+		<packagedElement xmi:type="uml:Association" xmi:id="assoc-1" name="CustomerOrders" memberEnd="end-orders end-customer">
+			<ownedEnd xmi:type="uml:Property" xmi:id="end-customer" name="customer" type="cls-customer" association="assoc-1"/>
+		</packagedElement>
+	</uml:Package>
+</xmi:XMI>'.
+
+	package := OPUMLXMIReader readFrom: xmiString readStream.
+	customer := package packagedElements detect: [ :each | each name = 'Customer' ].
+	premium := package packagedElements detect: [ :each | each name = 'PremiumCustomer' ].
+	order := package packagedElements detect: [ :each | each name = 'Order' ].
+	association := package packagedElements detect: [ :each | each name = 'CustomerOrders' ].
+
+	self assertCollection: package ownedElements hasSameElements: {
+			customer.
+			premium.
+			order.
+			association }.
+	self assertCollection: package ownedTypes hasSameElements: {
+			customer.
+			premium.
+			order.
+			association }.
+	self assert: customer owner identicalTo: package.
+	self assert: customer namespace identicalTo: package.
+	self assert: premium generals equals: { customer }.
+	self assert: premium superClasses equals: { customer }.
+	self assert: (association memberEnds collect: #name as: Array) equals: #( 'orders' 'customer' ).
+	self assert: (association ownedEnds collect: #name as: Array) equals: #( 'customer' ).
+	self assert: association endTypes equals: {
+			order.
+			customer }.
+	self assertCollection: association relatedElements hasSameElements: {
+			order.
+			customer }.
+
+	writtenXmi := OPUMLXMIWriter toString: package.
+	self
+		assert: (writtenXmi includesSubstring: 'http://www.omg.org/spec/UML/20131001')
+		description: 'Roundtripped XMI must stay on UML 2.5 (20131001)'.
+	#( 'ownedElement' 'owner=' 'namespace=' 'ownedType' 'endType' 'relatedElement' 'superClass' ) do: [ :derivedToken |
+			self
+				deny: (writtenXmi includesSubstring: derivedToken)
+				description: 'Roundtripped XMI must not serialize derived property token ' , derivedToken ].
+
+	reloaded := OPUMLXMIReader readFrom: writtenXmi readStream.
+	reloadedAssociation := reloaded packagedElements detect: [ :each | each name = 'CustomerOrders' ].
+	self assert: (reloadedAssociation memberEnds collect: #name as: Array) equals: #( 'orders' 'customer' ).
+	self assert: (reloadedAssociation ownedEnds collect: #name as: Array) equals: #( 'customer' ).
+	self assert: (reloadedAssociation endTypes collect: #name as: Array) equals: #( 'Order' 'Customer' )
 ]
 
 { #category : 'tests' }
